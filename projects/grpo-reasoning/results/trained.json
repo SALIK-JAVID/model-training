@@ -1,0 +1,14 @@
+{
+  "status": "not_run",
+  "base_model_id": "Qwen/Qwen3-0.6B",
+  "base_model_revision": null,
+  "checkpoint_id": null,
+  "split": "gsm8k_test",
+  "n_examples": null,
+  "prompt_id": null,
+  "decoding": null,
+  "pass_at_1": null,
+  "pass_at_8": null,
+  "valid_answer_rate": null,
+  "mean_completion_tokens": null
+}
