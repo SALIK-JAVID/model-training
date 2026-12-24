@@ -43,3 +43,14 @@ def test_gsm8k_validation_rejects_missing_answer_and_duplicates():
     duplicate = {"question": "Same question", "answer": "Work\n#### 1"}
     with pytest.raises(ValueError, match="Duplicate"):
         prepare_rows([duplicate, duplicate])
+
+
+def test_extractor_uses_last_boxed_answer_after_qwen_thinking_output():
+    completion = (
+        "<think>Check arithmetic: 48 + 24 = 72. "
+        r"\boxed{72}"
+        "</think>Here is the final result: "
+        r"\boxed{72}"
+    )
+    assert extract_final_answer(completion) == "72"
+    assert correctness_reward(completion, "72") == 1.0
