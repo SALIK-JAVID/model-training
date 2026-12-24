@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.DS_Store
+**/data/*.jsonl
+**/checkpoints/*
+!**/checkpoints/README.md
+**/results/**/*.jsonl
