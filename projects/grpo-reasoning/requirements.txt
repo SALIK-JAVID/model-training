@@ -1,2 +1,5 @@
 datasets>=3.0
 pytest>=8.0
+transformers>=4.51.0
+
+Jinja2>=3.1

@@ -61,3 +61,29 @@ python -m src.data.prepare_gsm8k
 ```
 
 Generated data and checkpoints stay out of Git. See the repository `.gitignore`.
+
+## Qwen3 chat-template formatting
+
+`src/prompts/gsm8k.py` has two steps: `build_gsm8k_prompt(question)` creates the readable instruction and question, then `format_qwen3_chat_prompt(tokenizer, question)` passes that text as one `user` message through the Qwen3 tokenizer's official chat template. It asks the template to keep thinking mode enabled and append the assistant generation prefix. The function returns the visible special-token text for inspection; the model later consumes token IDs.
+
+A rendered Qwen3 input has this shape (the tokenizer supplies the actual control tokens):
+
+```text
+<|im_start|>user
+Solve the following math problem carefully.
+Reason step by step and put your final numerical answer in
+\\boxed{...}.
+
+Problem:
+[question text]
+<|im_end|>
+<|im_start|>assistant
+```
+
+The actual prompt preview was rendered with the Qwen3-0.6B tokenizer. `enable_thinking=True` is passed to the template, but this tokenizer's visible prompt ends at the assistant prefix; it does not print a literal `<think>` token. The model can begin its response from that prefix.
+
+Print the actual Qwen3-rendered prompt (downloads tokenizer files on first run):
+
+```bash
+python -m src.prompts.preview
+```
