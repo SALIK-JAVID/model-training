@@ -1,0 +1,163 @@
+"""Evaluate base or trained Qwen3 on GSM8K with Pass@1 and Pass@8."""
+from __future__ import annotations
+
+import argparse
+import json
+import random
+from pathlib import Path
+from typing import Any
+
+from src.prompts.gsm8k import format_qwen3_chat_prompt
+from src.rewards.answer_extractor import extract_final_answer
+from src.rewards.correctness import correctness_reward
+
+
+def load_jsonl(path: Path, limit: int | None = None) -> list[dict[str, Any]]:
+    rows = []
+    with path.open(encoding="utf-8") as file:
+        for line_number, line in enumerate(file, start=1):
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            if not row.get("question") or "gold_answer" not in row:
+                raise ValueError(f"Invalid evaluation record at {path}:{line_number}")
+            rows.append(row)
+            if limit is not None and len(rows) >= limit:
+                break
+    if not rows:
+        raise ValueError(f"No evaluation records found in {path}")
+    return rows
+
+
+def generate_texts(
+    model: Any,
+    tokenizer: Any,
+    rendered_prompt: str,
+    *,
+    count: int,
+    sample: bool,
+    max_new_tokens: int,
+    temperature: float,
+    top_p: float,
+) -> tuple[list[str], list[int]]:
+    import torch
+
+    encoded = tokenizer(rendered_prompt, return_tensors="pt").to(model.device)
+    options: dict[str, Any] = {
+        "max_new_tokens": max_new_tokens,
+        "do_sample": sample,
+        "num_return_sequences": count,
+        "pad_token_id": tokenizer.eos_token_id,
+    }
+    if sample:
+        options.update(temperature=temperature, top_p=top_p)
+    with torch.no_grad():
+        generated = model.generate(**encoded, **options)
+    prompt_tokens = encoded["input_ids"].shape[-1]
+    texts, token_counts = [], []
+    for sequence in generated:
+        completion_ids = sequence[prompt_tokens:]
+        texts.append(tokenizer.decode(completion_ids, skip_special_tokens=False))
+        token_counts.append(int(completion_ids.shape[-1]))
+    return texts, token_counts
+
+
+def confidence_interval(rate: float, n: int) -> list[float]:
+    if n == 0:
+        return [0.0, 0.0]
+    margin = 1.96 * (rate * (1.0 - rate) / n) ** 0.5
+    return [max(0.0, rate - margin), min(1.0, rate + margin)]
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--model", default="Qwen/Qwen3-0.6B")
+    parser.add_argument("--data", type=Path, default=Path("data/test.jsonl"))
+    parser.add_argument("--output-dir", type=Path, default=Path("results/baseline"))
+    parser.add_argument("--limit", type=int, default=None, help="Use a small subset for a smoke run")
+    parser.add_argument("--max-new-tokens", type=int, default=512)
+    parser.add_argument("--temperature", type=float, default=0.8)
+    parser.add_argument("--top-p", type=float, default=0.95)
+    parser.add_argument("--seed", type=int, default=42)
+    args = parser.parse_args()
+    if args.limit is not None and args.limit < 1:
+        parser.error("--limit must be positive")
+
+    import torch
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+
+    random.seed(args.seed)
+    torch.manual_seed(args.seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(args.seed)
+    rows = load_jsonl(args.data, args.limit)
+    tokenizer = AutoTokenizer.from_pretrained(args.model)
+    model = AutoModelForCausalLM.from_pretrained(
+        args.model, torch_dtype="auto", device_map="auto"
+    )
+    model.eval()
+
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    predictions_path = args.output_dir / "predictions.jsonl"
+    records = []
+    for index, row in enumerate(rows):
+        prompt = format_qwen3_chat_prompt(tokenizer, row["question"])
+        sampled_texts, sampled_lengths = generate_texts(
+            model, tokenizer, prompt, count=8, sample=True,
+            max_new_tokens=args.max_new_tokens, temperature=args.temperature, top_p=args.top_p,
+        )
+        gold = str(row["gold_answer"])
+        sampled_answers = [extract_final_answer(text) for text in sampled_texts]
+        record = {
+            "question_id": index,
+            "question": row["question"],
+            "gold_answer": gold,
+            "sampled_completions": sampled_texts,
+            "sampled_answers": sampled_answers,
+            "sampled_correct": [bool(correctness_reward(text, gold)) for text in sampled_texts],
+            "sampled_completion_tokens": sampled_lengths,
+        }
+        records.append(record)
+        if (index + 1) % 25 == 0 or index + 1 == len(rows):
+            print(f"Evaluated {index + 1}/{len(rows)} questions")
+
+    with predictions_path.open("w", encoding="utf-8") as file:
+        for record in records:
+            file.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+    n = len(records)
+    pass1 = sum(record["sampled_correct"][0] for record in records) / n
+    pass8 = sum(any(record["sampled_correct"]) for record in records) / n
+    valid_rate = sum(record["sampled_answers"][0] is not None for record in records) / n
+    all_lengths = [length for record in records for length in record["sampled_completion_tokens"]]
+    mean_length = sum(all_lengths) / len(all_lengths)
+    summary = {
+        "status": "complete",
+        "model_id": args.model,
+        "model_revision": None,
+        "split": "gsm8k_test",
+        "n_examples": n,
+        "prompt_id": "gsm8k_boxed_v2",
+        "decoding": {
+            "pass_at_1": {"do_sample": True, "sample_index": 0,
+                           "temperature": args.temperature, "top_p": args.top_p,
+                           "max_new_tokens": args.max_new_tokens},
+            "pass_at_8": {"do_sample": True, "num_samples": 8,
+                          "temperature": args.temperature, "top_p": args.top_p,
+                          "max_new_tokens": args.max_new_tokens, "seed": args.seed},
+        },
+        "pass_at_1": pass1,
+        "pass_at_1_ci95_normal": confidence_interval(pass1, n),
+        "pass_at_8": pass8,
+        "pass_at_8_ci95_normal": confidence_interval(pass8, n),
+        "valid_answer_rate": valid_rate,
+        "mean_completion_tokens": mean_length,
+        "predictions_file": str(predictions_path),
+    }
+    summary_path = args.output_dir / "summary.json"
+    summary_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(summary, indent=2))
+
+
+if __name__ == "__main__":
+    main()

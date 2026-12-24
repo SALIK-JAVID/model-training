@@ -39,7 +39,8 @@ The flow diagram uses Natalia's `72` example for illustration. The same process 
 - GSM8K was downloaded and preprocessed locally: 6,875 train, 598 validation, and 1,319 official test examples (seed 42, validation fraction 8%). Generated dataset files are ignored by Git.
 - Initial reward extraction/normalization code and preprocessing checks are in `src/`.
 - The test suite passed 8 tests before the current prompt wording edit; rerun tests to verify this update.
-- No model baseline or GRPO training has been run yet, so there are no measured before/after performance results.
+- The one-answer smoke test on Colab produced the correct result (`72`), though Qwen generated extra explanation despite the format instruction.
+- No baseline evaluation or GRPO training has been run yet, so there are no measured before/after performance results.
 
 ## Where model results are recorded
 
@@ -87,3 +88,21 @@ Print the actual Qwen3-rendered prompt (downloads tokenizer files on first run):
 ```bash
 python -m src.prompts.preview
 ```
+
+## Baseline evaluation
+
+`src/evaluation/evaluate_baseline.py` evaluates the original model by sampling eight answers per question. Pass@1 is correctness of the first sample; Pass@8 is whether any of the eight is correct. A small smoke run should write to a separate output folder:
+
+```bash
+python -m src.evaluation.evaluate_baseline \
+  --data data/test.jsonl --limit 3 --output-dir results/smoke
+```
+
+The full baseline command (run in Colab/Kaggle with a GPU) is:
+
+```bash
+python -m src.evaluation.evaluate_baseline \
+  --data data/test.jsonl --output-dir results/baseline
+```
+
+The script writes one JSONL record per question to `predictions.jsonl` and aggregate metrics to `summary.json`. Do not use the smoke output as a benchmark result.
