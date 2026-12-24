@@ -95,14 +95,14 @@ python -m src.prompts.preview
 
 ```bash
 python -m src.evaluation.evaluate_baseline \
-  --data data/test.jsonl --limit 3 --output-dir results/smoke
+  --data data/validation.jsonl --limit 3 --output-dir results/smoke
 ```
 
 The full baseline command (run in Colab/Kaggle with a GPU) is:
 
 ```bash
 python -m src.evaluation.evaluate_baseline \
-  --data data/test.jsonl --output-dir results/baseline
+  --data data/test.jsonl --skip-first 1 --output-dir results/baseline
 ```
 
-The script writes one JSONL record per question to `predictions.jsonl` and aggregate metrics to `summary.json`. It trims padding after each answer's first end token, so completion lengths reflect generated text rather than batch padding. The confidence intervals use the Wilson method, including for small smoke runs. Do not use smoke output as a benchmark result.
+The script writes one JSONL record per question to `predictions.jsonl` and aggregate metrics to `summary.json`. It trims padding after each answer's first end token, so completion lengths reflect generated text rather than batch padding. The confidence intervals use the Wilson method, including for small smoke runs. Do not use smoke output as a benchmark result. The first official test question was used for smoke debugging, so the final baseline skips that one record and reports n=1,318.

@@ -12,11 +12,15 @@ from src.rewards.answer_extractor import extract_final_answer
 from src.rewards.correctness import correctness_reward
 
 
-def load_jsonl(path: Path, limit: int | None = None) -> list[dict[str, Any]]:
+def load_jsonl(
+    path: Path, limit: int | None = None, skip_first: int = 0
+) -> list[dict[str, Any]]:
     rows = []
     with path.open(encoding="utf-8") as file:
         for line_number, line in enumerate(file, start=1):
             if not line.strip():
+                continue
+            if line_number <= skip_first:
                 continue
             row = json.loads(line)
             if not row.get("question") or "gold_answer" not in row:
@@ -88,6 +92,10 @@ def main() -> None:
     parser.add_argument("--data", type=Path, default=Path("data/test.jsonl"))
     parser.add_argument("--output-dir", type=Path, default=Path("results/baseline"))
     parser.add_argument("--limit", type=int, default=None, help="Use a small subset for a smoke run")
+    parser.add_argument(
+        "--skip-first", type=int, default=0,
+        help="Exclude this many initial records (use 1 to reserve the smoke-tested test question)",
+    )
     parser.add_argument("--max-new-tokens", type=int, default=512)
     parser.add_argument("--temperature", type=float, default=0.8)
     parser.add_argument("--top-p", type=float, default=0.95)
@@ -95,6 +103,8 @@ def main() -> None:
     args = parser.parse_args()
     if args.limit is not None and args.limit < 1:
         parser.error("--limit must be positive")
+    if args.skip_first < 0:
+        parser.error("--skip-first cannot be negative")
 
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -103,7 +113,7 @@ def main() -> None:
     torch.manual_seed(args.seed)
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(args.seed)
-    rows = load_jsonl(args.data, args.limit)
+    rows = load_jsonl(args.data, args.limit, args.skip_first)
     tokenizer = AutoTokenizer.from_pretrained(args.model)
     model = AutoModelForCausalLM.from_pretrained(
         args.model, torch_dtype="auto", device_map="auto"
@@ -148,7 +158,8 @@ def main() -> None:
         "status": "complete",
         "model_id": args.model,
         "model_revision": None,
-        "split": "gsm8k_test",
+        "split": f"gsm8k_{args.data.stem}",
+        "records_skipped_from_start": args.skip_first,
         "n_examples": n,
         "prompt_id": "gsm8k_boxed_v2",
         "decoding": {
