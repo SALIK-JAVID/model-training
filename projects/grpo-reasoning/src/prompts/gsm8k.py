@@ -2,9 +2,9 @@
 from typing import Any
 
 PROMPT_INSTRUCTION = (
-    "Solve the following math problem carefully.\n"
-    "Reason step by step and put your final numerical answer in\n"
-    "\\boxed{...}."
+    "Solve the following math problem. Think step by step.\n"
+    "After reasoning, give exactly one final numerical answer in the format \\boxed{number}.\n"
+    "Do not write anything after the boxed answer."
 )
 
 
