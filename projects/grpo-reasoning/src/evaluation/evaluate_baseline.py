@@ -55,18 +55,31 @@ def generate_texts(
         generated = model.generate(**encoded, **options)
     prompt_tokens = encoded["input_ids"].shape[-1]
     texts, token_counts = [], []
+    eos_id = tokenizer.eos_token_id
+    eos_ids = set(eos_id if isinstance(eos_id, (list, tuple)) else [eos_id])
+    eos_ids.discard(None)
     for sequence in generated:
         completion_ids = sequence[prompt_tokens:]
+        token_list = completion_ids.tolist()
+        for position, token_id in enumerate(token_list):
+            if token_id in eos_ids:
+                token_list = token_list[:position + 1]
+                break
+        completion_ids = sequence.new_tensor(token_list)
         texts.append(tokenizer.decode(completion_ids, skip_special_tokens=False))
         token_counts.append(int(completion_ids.shape[-1]))
     return texts, token_counts
 
 
 def confidence_interval(rate: float, n: int) -> list[float]:
+    """Wilson 95% interval, which remains useful for tiny smoke samples."""
     if n == 0:
         return [0.0, 0.0]
-    margin = 1.96 * (rate * (1.0 - rate) / n) ** 0.5
-    return [max(0.0, rate - margin), min(1.0, rate + margin)]
+    z = 1.96
+    denominator = 1 + z * z / n
+    center = (rate + z * z / (2 * n)) / denominator
+    margin = z * ((rate * (1 - rate) / n + z * z / (4 * n * n)) ** 0.5) / denominator
+    return [max(0.0, center - margin), min(1.0, center + margin)]
 
 
 def main() -> None:
@@ -147,9 +160,9 @@ def main() -> None:
                           "max_new_tokens": args.max_new_tokens, "seed": args.seed},
         },
         "pass_at_1": pass1,
-        "pass_at_1_ci95_normal": confidence_interval(pass1, n),
+        "pass_at_1_ci95_wilson": confidence_interval(pass1, n),
         "pass_at_8": pass8,
-        "pass_at_8_ci95_normal": confidence_interval(pass8, n),
+        "pass_at_8_ci95_wilson": confidence_interval(pass8, n),
         "valid_answer_rate": valid_rate,
         "mean_completion_tokens": mean_length,
         "predictions_file": str(predictions_path),

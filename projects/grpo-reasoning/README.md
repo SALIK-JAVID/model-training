@@ -105,4 +105,4 @@ python -m src.evaluation.evaluate_baseline \
   --data data/test.jsonl --output-dir results/baseline
 ```
 
-The script writes one JSONL record per question to `predictions.jsonl` and aggregate metrics to `summary.json`. Do not use the smoke output as a benchmark result.
+The script writes one JSONL record per question to `predictions.jsonl` and aggregate metrics to `summary.json`. It trims padding after each answer's first end token, so completion lengths reflect generated text rather than batch padding. The confidence intervals use the Wilson method, including for small smoke runs. Do not use smoke output as a benchmark result.
