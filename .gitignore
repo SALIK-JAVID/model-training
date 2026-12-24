@@ -5,6 +5,7 @@ venv/
 .env
 .DS_Store
 **/data/*.jsonl
+**/data/metadata.json
 **/checkpoints/*
 !**/checkpoints/README.md
 **/results/**/*.jsonl
