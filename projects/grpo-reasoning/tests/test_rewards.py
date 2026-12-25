@@ -54,3 +54,14 @@ def test_extractor_uses_last_boxed_answer_after_qwen_thinking_output():
     )
     assert extract_final_answer(completion) == "72"
     assert correctness_reward(completion, "72") == 1.0
+
+
+def test_extractor_does_not_score_boxed_answer_inside_truncated_thinking():
+    completion = "<think>\nThe answer is \\boxed{400}.\n</think>To determine"
+    assert extract_final_answer(completion) is None
+    assert correctness_reward(completion, "400") == 0.0
+
+
+def test_extractor_rejects_completion_truncated_before_thinking_closes():
+    completion = "<think>\nThe answer is \\boxed{400}."
+    assert extract_final_answer(completion) is None
