@@ -93,6 +93,10 @@ def main() -> None:
     parser.add_argument("--output-dir", type=Path, default=Path("results/baseline"))
     parser.add_argument("--limit", type=int, default=None, help="Use a small subset for a smoke run")
     parser.add_argument(
+        "--resume", action="store_true",
+        help="Continue after already-saved predictions in the output directory",
+    )
+    parser.add_argument(
         "--skip-first", type=int, default=0,
         help="Exclude this many initial records (use 1 to reserve the smoke-tested test question)",
     )
@@ -128,33 +132,54 @@ def main() -> None:
     args.output_dir.mkdir(parents=True, exist_ok=True)
     predictions_path = args.output_dir / "predictions.jsonl"
     records = []
-    for index, row in enumerate(rows):
-        enable_thinking = args.thinking_mode == "thinking"
-        prompt = format_qwen3_chat_prompt(
-            tokenizer, row["question"], enable_thinking=enable_thinking
-        )
-        sampled_texts, sampled_lengths = generate_texts(
-            model, tokenizer, prompt, count=8, sample=True,
-            max_new_tokens=args.max_new_tokens, temperature=args.temperature, top_p=args.top_p,
-        )
-        gold = str(row["gold_answer"])
-        sampled_answers = [extract_final_answer(text) for text in sampled_texts]
-        record = {
-            "question_id": index,
-            "question": row["question"],
-            "gold_answer": gold,
-            "sampled_completions": sampled_texts,
-            "sampled_answers": sampled_answers,
-            "sampled_correct": [bool(correctness_reward(text, gold)) for text in sampled_texts],
-            "sampled_completion_tokens": sampled_lengths,
-        }
-        records.append(record)
-        if (index + 1) % 25 == 0 or index + 1 == len(rows):
-            print(f"Evaluated {index + 1}/{len(rows)} questions")
-
-    with predictions_path.open("w", encoding="utf-8") as file:
-        for record in records:
-            file.write(json.dumps(record, ensure_ascii=False) + "\n")
+    if args.resume and predictions_path.exists():
+        with predictions_path.open(encoding="utf-8") as file:
+            for line_number, line in enumerate(file, start=1):
+                try:
+                    saved = json.loads(line)
+                except json.JSONDecodeError as exc:
+                    raise ValueError(
+                        f"Invalid saved prediction at {predictions_path}:{line_number}"
+                    ) from exc
+                records.append(saved)
+        if len(records) > len(rows):
+            raise ValueError("Saved predictions exceed the current evaluation dataset")
+        for index, saved in enumerate(records):
+            if saved.get("question") != rows[index]["question"]:
+                raise ValueError("Saved predictions do not match this evaluation dataset")
+    write_mode = "a" if args.resume else "w"
+    with predictions_path.open(write_mode, encoding="utf-8") as predictions_file:
+        for index in range(len(records), len(rows)):
+            row = rows[index]
+            question_seed = args.seed + index + args.skip_first
+            torch.manual_seed(question_seed)
+            if torch.cuda.is_available():
+                torch.cuda.manual_seed_all(question_seed)
+            enable_thinking = args.thinking_mode == "thinking"
+            prompt = format_qwen3_chat_prompt(
+                tokenizer, row["question"], enable_thinking=enable_thinking
+            )
+            sampled_texts, sampled_lengths = generate_texts(
+                model, tokenizer, prompt, count=8, sample=True,
+                max_new_tokens=args.max_new_tokens, temperature=args.temperature, top_p=args.top_p,
+            )
+            gold = str(row["gold_answer"])
+            sampled_answers = [extract_final_answer(text) for text in sampled_texts]
+            record = {
+                "question_id": index + args.skip_first,
+                "question": row["question"],
+                "gold_answer": gold,
+                "sampled_completions": sampled_texts,
+                "sampled_answers": sampled_answers,
+                "sampled_correct": [bool(correctness_reward(text, gold)) for text in sampled_texts],
+                "sampled_completion_tokens": sampled_lengths,
+                "sampling_seed": question_seed,
+            }
+            records.append(record)
+            predictions_file.write(json.dumps(record, ensure_ascii=False) + "\n")
+            predictions_file.flush()
+            if (index + 1) % 25 == 0 or index + 1 == len(rows):
+                print(f"Evaluated {index + 1}/{len(rows)} questions", flush=True)
 
     n = len(records)
     pass1 = sum(record["sampled_correct"][0] for record in records) / n

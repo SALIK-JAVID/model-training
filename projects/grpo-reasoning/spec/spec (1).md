@@ -503,6 +503,8 @@ Do not commit large datasets, model weights, API tokens, private credentials or 
 
 **Exit criterion:** Baseline Pass@1 and Pass@8 are available, reproducible and backed by saved predictions.
 
+Write each completed question's predictions incrementally to persistent storage. If a hosted notebook disconnects, resume from the saved JSONL predictions and record the run seed and settings.
+
 ### Phase 5 — GRPO training smoke test
 
 Before a full run:
@@ -622,7 +624,7 @@ grpo:
   num_generations: 8
   reward: correctness
   max_prompt_length: 512
-  max_completion_length: 512
+  max_completion_length: 256
 
 lora:
   enabled: true
@@ -641,6 +643,8 @@ training:
   seed: 42
 
 evaluation:
+  thinking_mode: non-thinking
+  max_new_tokens: 256
   metrics:
     - pass_at_1
     - pass_at_8

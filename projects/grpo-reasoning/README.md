@@ -40,7 +40,7 @@ The flow diagram illustrates outcome-based GRPO. For the primary experiment, Qwe
 - Initial reward extraction/normalization code and preprocessing checks are in `src/`.
 - Thinking-mode validation smoke runs showed very long completions (7 of 8 reached the 1,024-token cap on one validation example). The current plan is to use Qwen3 non-thinking mode for the primary experiment and keep thinking mode as a validation ablation; we still need to confirm concise mode on validation before freezing the baseline protocol.
 - The prompt and evaluation code now default to non-thinking mode and record the selected mode; a non-thinking validation smoke run is still pending.
-- The local unit suite currently passes 13 tests.
+- The local prompt/reward unit suite passed 13 tests; the latest incremental-resume evaluator change has not been tested yet.
 - A one-answer smoke test confirmed model loading and generation. No benchmark metrics have been recorded.
 - No baseline evaluation or GRPO training has been run yet, so there are no measured before/after performance results.
 
@@ -104,7 +104,8 @@ The full baseline command (run in Colab/Kaggle with a GPU) uses the primary non-
 
 ```bash
 python -m src.evaluation.evaluate_baseline \
-  --data data/test.jsonl --skip-first 1 --output-dir results/baseline
+  --data data/test.jsonl --skip-first 1 --max-new-tokens 256 \
+  --output-dir /content/drive/MyDrive/grpo-results/baseline
 ```
 
-The script writes one JSONL record per question to `predictions.jsonl` and aggregate metrics to `summary.json`. It trims padding after each answer's first end token, so completion lengths reflect generated text rather than batch padding. The evaluation summary records the selected thinking mode. The confidence intervals use the Wilson method, including for small smoke runs. Do not use smoke output as a benchmark result. The first official test question was used for smoke debugging, so the final baseline skips that one record and reports n=1,318.
+Before this command in Colab, mount Drive with `from google.colab import drive; drive.mount('/content/drive')`. The script flushes each completed question to `predictions.jsonl`; if a runtime disconnects, rerun the same command with `--resume` to continue from saved rows. It writes aggregate metrics to `summary.json` at completion. It trims padding after each answer's first end token, so completion lengths reflect generated text rather than batch padding. The evaluation summary records the selected thinking mode. The confidence intervals use the Wilson method, including for small smoke runs. Do not use smoke output as a benchmark result. The first official test question was used for smoke debugging, so the final baseline skips that one record and reports n=1,318.
