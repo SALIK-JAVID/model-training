@@ -36,13 +36,12 @@ The flow diagram illustrates outcome-based GRPO. For the primary experiment, Qwe
 
 ## Current status
 
-- GSM8K was downloaded and preprocessed locally: 6,875 train, 598 validation, and 1,319 official test examples (seed 42, validation fraction 8%). Generated dataset files are ignored by Git.
-- Initial reward extraction/normalization code and preprocessing checks are in `src/`.
-- Thinking-mode validation smoke runs showed very long completions (7 of 8 reached the 1,024-token cap on one validation example). The current plan is to use Qwen3 non-thinking mode for the primary experiment and keep thinking mode as a validation ablation; we still need to confirm concise mode on validation before freezing the baseline protocol.
-- The prompt and evaluation code now default to non-thinking mode and record the selected mode; a non-thinking validation smoke run is still pending.
-- The local prompt/reward unit suite passed 13 tests; the latest incremental-resume evaluator change has not been tested yet.
-- A one-answer smoke test confirmed model loading and generation. No benchmark metrics have been recorded.
-- No baseline evaluation or GRPO training has been run yet, so there are no measured before/after performance results.
+- GSM8K is prepared locally: 6,875 train, 598 validation, and 1,319 official test examples (seed 42, 8% validation). Generated data is ignored by Git.
+- The active protocol is Qwen3-0.6B in non-thinking mode, with boxed numerical answers and a 256-token completion cap. Thinking mode remains a separate validation ablation because most thinking-mode samples reached the 1,024-token cap.
+- The baseline is complete on 1,318 held-out test examples. The first official test question was used for smoke debugging and excluded.
+- Base-model baseline: Pass@1 **50.68%** (95% Wilson CI 47.99–53.38%), Pass@8 **78.30%** (95% Wilson CI 75.99–80.44%), valid-answer rate **99.77%**, mean completion length **153.95 tokens**.
+- The baseline is saved in `results/baseline.json`. GRPO training has not started yet; no post-training results exist.
+- The local prompt/reward test suite previously passed 13 tests; the evaluator also completed the full baseline end to end on Kaggle.
 
 ## Where model results are recorded
 

@@ -1,13 +1,34 @@
 {
-  "status": "not_run",
+  "status": "complete",
   "model_id": "Qwen/Qwen3-0.6B",
   "model_revision": null,
   "split": "gsm8k_test",
-  "n_examples": null,
-  "prompt_id": null,
-  "decoding": null,
-  "pass_at_1": null,
-  "pass_at_8": null,
-  "valid_answer_rate": null,
-  "mean_completion_tokens": null
+  "records_skipped_from_start": 1,
+  "n_examples": 1318,
+  "prompt_id": "gsm8k_boxed_non-thinking_v1",
+  "thinking_mode": "non-thinking",
+  "decoding": {
+    "pass_at_1": {
+      "do_sample": true,
+      "sample_index": 0,
+      "temperature": 0.8,
+      "top_p": 0.95,
+      "max_new_tokens": 256
+    },
+    "pass_at_8": {
+      "do_sample": true,
+      "num_samples": 8,
+      "temperature": 0.8,
+      "top_p": 0.95,
+      "max_new_tokens": 256,
+      "seed": 42
+    }
+  },
+  "pass_at_1": 0.5068285280728376,
+  "pass_at_1_ci95_wilson": [0.47985637345315296, 0.5337609918953122],
+  "pass_at_8": 0.7830045523520486,
+  "pass_at_8_ci95_wilson": [0.7599453319784104, 0.8044188096857647],
+  "valid_answer_rate": 0.9977238239757208,
+  "mean_completion_tokens": 153.94764795144158,
+  "hardware": "Kaggle notebook with 2 Tesla T4 GPUs available; model loaded with device_map=auto"
 }
