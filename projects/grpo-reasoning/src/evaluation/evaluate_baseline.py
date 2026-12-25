@@ -100,6 +100,11 @@ def main() -> None:
     parser.add_argument("--temperature", type=float, default=0.8)
     parser.add_argument("--top-p", type=float, default=0.95)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument(
+        "--thinking-mode", choices=("non-thinking", "thinking"),
+        default="non-thinking",
+        help="Use concise non-thinking mode for the primary experiment, or thinking mode for a validation ablation",
+    )
     args = parser.parse_args()
     if args.limit is not None and args.limit < 1:
         parser.error("--limit must be positive")
@@ -124,7 +129,10 @@ def main() -> None:
     predictions_path = args.output_dir / "predictions.jsonl"
     records = []
     for index, row in enumerate(rows):
-        prompt = format_qwen3_chat_prompt(tokenizer, row["question"])
+        enable_thinking = args.thinking_mode == "thinking"
+        prompt = format_qwen3_chat_prompt(
+            tokenizer, row["question"], enable_thinking=enable_thinking
+        )
         sampled_texts, sampled_lengths = generate_texts(
             model, tokenizer, prompt, count=8, sample=True,
             max_new_tokens=args.max_new_tokens, temperature=args.temperature, top_p=args.top_p,
@@ -161,7 +169,8 @@ def main() -> None:
         "split": f"gsm8k_{args.data.stem}",
         "records_skipped_from_start": args.skip_first,
         "n_examples": n,
-        "prompt_id": "gsm8k_boxed_v2",
+        "prompt_id": f"gsm8k_boxed_{args.thinking_mode}_v1",
+        "thinking_mode": args.thinking_mode,
         "decoding": {
             "pass_at_1": {"do_sample": True, "sample_index": 0,
                            "temperature": args.temperature, "top_p": args.top_p,

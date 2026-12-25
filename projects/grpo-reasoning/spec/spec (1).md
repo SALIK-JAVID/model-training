@@ -86,12 +86,13 @@ The Hugging Face model card lists the model under the Apache-2.0 license. Before
 - Base checkpoint: `Qwen/Qwen3-0.6B`
 - Model architecture: unchanged
 - Training approach: parameter-efficient fine-tuning (LoRA) initially
-- Reasoning mode: thinking enabled
+- Primary mode: Qwen3 non-thinking mode (`enable_thinking=False`) for concise, scoreable completions.
+- Optional ablation: thinking mode on validation only until a protocol is frozen.
 - Prompt template: Qwen's official chat template
 - Group size (`num_generations`): 8
 - Maximum prompt and completion lengths: set conservatively for the available GPU, then record exact values in the run configuration
 
-Do not switch between thinking and non-thinking modes during the main baseline/trained comparison.
+Use non-thinking mode for both the primary baseline and trained evaluation. Do not change mode between them. Thinking mode may be compared on validation as a separate ablation, never mixed into the primary result.
 
 ---
 
@@ -115,6 +116,7 @@ Use the standard GSM8K `main` configuration.
 - Training: use only the official `train` split.
 - Validation: create a fixed, reproducible validation subset from the official training split (for example, 5–10%, using a fixed seed). Remove these examples from the training subset.
 - Final test: use the official `test` split only for final evaluation.
+- The first official test question was used in smoke debugging before we formalized the held-out protocol. Exclude that record from final evaluation; report the resulting test count as 1,318.
 
 Never train on the official test split. Do not tune prompts, reward functions or hyperparameters against the test results.
 
@@ -138,9 +140,9 @@ The preprocessing script must extract the final gold answer from the answer fiel
 Use one consistent prompt for baseline and trained evaluation. Example:
 
 ```text
-Solve the following math problem carefully.
-Reason step by step and put your final numerical answer in
-\boxed{...}.
+Solve the following math problem.
+Give exactly one final numerical answer in the format \boxed{number}.
+Do not write anything before or after the boxed answer.
 
 Problem:
 {question}
@@ -148,7 +150,7 @@ Problem:
 
 The gold answer must never be included in the prompt.
 
-The exact chat-template construction should use the tokenizer's official Qwen3 template with thinking enabled. Save the final prompt text/template in the repository so the experiment can be reproduced.
+Use the tokenizer's official Qwen3 chat template with `enable_thinking=False` for the primary experiment. This is a deliberate adjustment: validation smoke generations with thinking enabled often reached the 1,024-token cap before producing a finished final response, which is too slow and makes scoring unreliable on the available T4. Record this mode in every run. Keep a thinking-enabled validation ablation separate if useful. The same prompt and mode must be used for baseline and trained evaluation.
 
 ---
 
@@ -461,7 +463,7 @@ Do not commit large datasets, model weights, API tokens, private credentials or 
 3. Record GPU type and available memory.
 4. Install compatible versions of PyTorch, Transformers, Datasets, TRL, Accelerate, PEFT and supporting packages.
 5. Load the tokenizer and Qwen3-0.6B.
-6. Confirm the Qwen3 chat template works with thinking enabled.
+6. Confirm the Qwen3 chat template works with non-thinking mode for the primary run; optionally compare thinking mode on validation.
 7. Generate one short test completion.
 8. Save package versions and hardware information.
 
@@ -607,7 +609,7 @@ Example `configs/grpo.yaml`:
 ```yaml
 model:
   name: Qwen/Qwen3-0.6B
-  thinking_enabled: true
+  thinking_enabled: false
 
 dataset:
   name: openai/gsm8k
@@ -812,12 +814,12 @@ The project is complete when all required items are checked.
 - [ ] Qwen3-0.6B base model loaded successfully.
 - [ ] GSM8K data prepared with a held-out test split.
 - [ ] Answer extraction and numeric normalisation tested.
-- [ ] Baseline Pass@1 and Pass@8 measured.
+- [ ] Baseline Pass@1 and Pass@8 measured in Qwen3 non-thinking mode.
 - [ ] GRPO training uses eight generations per prompt.
 - [ ] At least one successful training update completed.
 - [ ] Main training run and configuration saved.
 - [ ] Trained checkpoint can be reloaded.
-- [ ] Final Pass@1 and Pass@8 measured on the held-out test set.
+- [ ] Final Pass@1 and Pass@8 measured on the held-out test set with the exact baseline prompt, mode, and decoding settings.
 - [ ] Base-versus-trained comparison generated.
 - [ ] Limitations and failed experiments documented.
 
