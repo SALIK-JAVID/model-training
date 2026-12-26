@@ -43,6 +43,26 @@ The flow diagram illustrates outcome-based GRPO. For the primary experiment, Qwe
 - The baseline is saved in `results/baseline.json`. GRPO training has not started yet; no post-training results exist.
 - The local prompt/reward test suite previously passed 13 tests; the evaluator also completed the full baseline end to end on Kaggle.
 
+## GRPO training smoke run
+
+`src/training/train_grpo.py` is the first training entry point. It reads only `data/train.jsonl`, builds each prompt with the same Qwen3 non-thinking template as the baseline, and keeps `gold_answer` out of the model input. The reward code gives each completion `1` when its extracted numeric answer matches the gold answer and `0` otherwise.
+
+The default smoke run loads at most 50 training examples and performs 2 optimizer updates. Each prompt generates a group of 8 candidates. This checks that data loading, prompt formatting, reward calculation, LoRA setup, generation, and a training update work together. It is too small to claim that GRPO improved the model.
+
+Install the project requirements in the GPU runtime, then run from this project directory:
+
+```bash
+python -m src.training.train_grpo \
+  --data data/train.jsonl \
+  --limit 50 \
+  --max-steps 2 \
+  --output-dir /kaggle/working/grpo-smoke
+```
+
+The output directory contains the LoRA adapter, tokenizer files, Trainer checkpoint, and `training_summary.json`. Keep that directory in Kaggle output or copy it to persistent Drive storage before the runtime ends; checkpoint/model files are not committed to Git. `--resume-from-checkpoint` can resume a Trainer checkpoint if the runtime was interrupted.
+
+After the smoke run completes, inspect the training log for finite loss/reward values and check `training_summary.json`. Then evaluate the adapter on validation data with the same non-thinking prompt and decoding settings as the baseline. Do not use the smoke run as the final trained model or evaluate it on the held-out test set.
+
 ## Where model results are recorded
 
 Use `results/baseline.json` for the original, untrained Qwen3-0.6B evaluation and `results/trained.json` for the trained checkpoint evaluation. Both files use the same fields and test-set protocol. Record actual **Pass@1 and Pass@8**, valid-answer rate, completion length, model identifier/revision, thinking mode, and decoding settings. Keep unknown values as `null`; never fill in target or guessed scores. See [results/README.md](results/README.md).

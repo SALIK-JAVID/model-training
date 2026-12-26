@@ -1,5 +1,8 @@
 datasets>=3.0
 pytest>=8.0
-transformers>=4.51.0
+transformers>=4.56.1,<5
+trl==0.25.0
+peft>=0.17.1
+accelerate>=1.4.0
 
 Jinja2>=3.1

@@ -461,7 +461,7 @@ Do not commit large datasets, model weights, API tokens, private credentials or 
 1. Create a clean Python environment in Colab or Kaggle.
 2. Confirm that CUDA is available.
 3. Record GPU type and available memory.
-4. Install compatible versions of PyTorch, Transformers, Datasets, TRL, Accelerate, PEFT and supporting packages.
+4. Install the versions recorded in `requirements.txt`: Transformers 4.x, TRL 0.25.0, PEFT and Accelerate. The TRL version is pinned because GRPO configuration fields change between releases.
 5. Load the tokenizer and Qwen3-0.6B.
 6. Confirm the Qwen3 chat template works with non-thinking mode for the primary run; optionally compare thinking mode on validation.
 7. Generate one short test completion.
@@ -508,14 +508,13 @@ Write each completed question's predictions incrementally to persistent storage.
 ### Phase 5 — GRPO training smoke test
 
 Before a full run:
-1. Configure GRPO with `num_generations=8`.
-2. Use a small number of training prompts.
-3. Use short generation limits initially.
-4. Verify that all eight completions are generated and scored.
-5. Confirm that rewards and group statistics are logged.
-6. Confirm that a training update occurs.
-7. Save and reload a checkpoint.
-8. Check that the model can generate after reloading.
+1. Run `python -m src.training.train_grpo --data data/train.jsonl --limit 50 --max-steps 2`.
+2. The script uses `num_generations=8`, the non-thinking prompt, a 256-token completion limit and LoRA.
+3. Verify that completions are generated and scored, rewards are finite, and training updates occur.
+4. Confirm that an adapter/checkpoint and `training_summary.json` are saved under the output directory.
+5. Reload the saved adapter and check that the model can generate before starting a longer run.
+
+The 50-row, two-update run is an integration smoke test only. It does not establish that training improved GSM8K performance. Save artifacts to Kaggle output or mounted Drive because checkpoints are not committed to Git.
 
 **Exit criterion:** A short run completes, performs an update and produces a reloadable checkpoint.
 
@@ -635,7 +634,7 @@ lora:
 training:
   learning_rate: 1.0e-5
   per_device_train_batch_size: 1
-  gradient_accumulation_steps: 4
+  gradient_accumulation_steps: 8
   gradient_checkpointing: true
   max_steps: 200
   logging_steps: 5
@@ -652,9 +651,8 @@ evaluation:
 ```
 
 Important:
-- Verify that the installed TRL version accepts the selected configuration and field names.
-- Some settings may need to be moved into `GRPOConfig` or `LoraConfig`.
-- The effective prompt batch and generation batch must be compatible with the group size.
+- `requirements.txt` pins TRL 0.25.0 and constrains Transformers to 4.x, which supports the fields used by the current training script.
+- The single-GPU effective batch must be divisible by `num_generations`; batch size 1 times accumulation 8 makes one group of eight candidates.
 - Do not treat 200 steps as a promise of convergence or a guaranteed result.
 - Record any deviations from this configuration.
 
@@ -679,17 +677,27 @@ python -m src.evaluation.evaluate \
   --config configs/baseline.yaml \
   --output results/baseline/
 
-# 4. Run GRPO training
+# 4. Run the short GRPO integration smoke test first
 python -m src.training.train_grpo \
-  --config configs/grpo.yaml
+  --data data/train.jsonl \
+  --limit 50 \
+  --max-steps 2 \
+  --output-dir /kaggle/working/grpo-smoke
 
-# 5. Evaluate the trained checkpoint
+# 5. After the smoke run is reviewed, run a longer training experiment
+python -m src.training.train_grpo \
+  --data data/train.jsonl \
+  --limit 6875 \
+  --max-steps 200 \
+  --output-dir /kaggle/working/grpo-run-200
+
+# 6. Evaluate the trained adapter on validation data
 python -m src.evaluation.evaluate \
   --model path/to/trained-checkpoint \
   --config configs/evaluation.yaml \
   --output results/trained/
 
-# 6. Compare results
+# 7. Compare results
 python -m src.evaluation.compare_runs \
   --baseline results/baseline/ \
   --trained results/trained/ \
