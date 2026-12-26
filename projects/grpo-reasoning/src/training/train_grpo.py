@@ -76,6 +76,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output-dir", type=Path, default=Path("checkpoints/grpo-smoke"))
     parser.add_argument("--limit", type=int, default=50, help="Training rows to use for this run")
     parser.add_argument("--max-steps", type=int, default=2, help="Optimizer updates; 2 is an integration smoke run")
+    parser.add_argument(
+        "--save-steps", type=int, default=50,
+        help="Save a resumable Trainer checkpoint every N optimizer updates",
+    )
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--resume-from-checkpoint", type=str, default=None)
     return parser.parse_args()
@@ -83,8 +87,8 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
-    if args.limit < 1 or args.max_steps < 1:
-        raise ValueError("--limit and --max-steps must both be positive")
+    if args.limit < 1 or args.max_steps < 1 or args.save_steps < 1:
+        raise ValueError("--limit, --max-steps, and --save-steps must all be positive")
     if not args.data.is_file():
         raise FileNotFoundError(
             f"Training data not found: {args.data}. Run src.data.prepare_gsm8k first."
@@ -125,8 +129,8 @@ def main() -> None:
         model_init_kwargs={"dtype": torch.float16 if use_cuda else torch.float32},
         logging_steps=1,
         save_strategy="steps",
-        save_steps=args.max_steps,
-        save_total_limit=1,
+        save_steps=min(args.save_steps, args.max_steps),
+        save_total_limit=2,
         report_to="none",
         remove_unused_columns=False,
         dataloader_num_workers=0,
@@ -161,6 +165,7 @@ def main() -> None:
         "training_data": str(args.data),
         "training_examples_loaded": len(rows),
         "max_steps": args.max_steps,
+        "save_steps": min(args.save_steps, args.max_steps),
         "thinking_mode": "non-thinking",
         "num_generations": 8,
         "max_prompt_length": 512,

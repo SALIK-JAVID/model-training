@@ -47,7 +47,7 @@ The flow diagram illustrates outcome-based GRPO. For the primary experiment, Qwe
 
 `src/training/train_grpo.py` is the first training entry point. It reads only `data/train.jsonl`, builds each prompt with the same Qwen3 non-thinking template as the baseline, and keeps `gold_answer` out of the model input. The reward code gives each completion `1` when its extracted numeric answer matches the gold answer and `0` otherwise.
 
-The default smoke run loads at most 50 training examples and performs 2 optimizer updates. Each prompt generates a group of 8 candidates. This checks that data loading, prompt formatting, reward calculation, LoRA setup, generation, and a training update work together. It is too small to claim that GRPO improved the model.
+The default smoke run loads at most 50 training examples and performs 2 optimizer updates. Each prompt generates a group of 8 candidates. This checks that data loading, prompt formatting, reward calculation, LoRA setup, generation, and a training update work together. It is too small to claim that GRPO improved the model. Longer runs save resumable checkpoints every 50 updates by default and keep the latest two.
 
 Install the project requirements in the GPU runtime, then run from this project directory:
 
@@ -56,10 +56,11 @@ python -m src.training.train_grpo \
   --data data/train.jsonl \
   --limit 50 \
   --max-steps 2 \
+  --save-steps 2 \
   --output-dir /kaggle/working/grpo-smoke
 ```
 
-The output directory contains the LoRA adapter, tokenizer files, Trainer checkpoint, and `training_summary.json`. Keep that directory in Kaggle output or copy it to persistent Drive storage before the runtime ends; checkpoint/model files are not committed to Git. `--resume-from-checkpoint` can resume a Trainer checkpoint if the runtime was interrupted.
+The output directory contains the LoRA adapter, tokenizer files, Trainer checkpoint, and `training_summary.json`. Keep that directory in Kaggle output or copy it to persistent Drive storage before the runtime ends; checkpoint/model files are not committed to Git. `--resume-from-checkpoint /kaggle/working/grpo-run/checkpoint-50` can resume from a saved Trainer checkpoint if the runtime was interrupted.
 
 After the smoke run completes, inspect the training log for finite loss/reward values and check `training_summary.json`. Then evaluate the adapter on validation data with the same non-thinking prompt and decoding settings as the baseline. Do not use the smoke run as the final trained model or evaluate it on the held-out test set.
 

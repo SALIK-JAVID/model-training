@@ -514,7 +514,7 @@ Before a full run:
 4. Confirm that an adapter/checkpoint and `training_summary.json` are saved under the output directory.
 5. Run the evaluator with `--adapter-path` on three validation examples to confirm the saved adapter reloads and generates.
 
-The 50-row, two-update run is an integration smoke test only. It does not establish that training improved GSM8K performance. Save artifacts to Kaggle output or mounted Drive because checkpoints are not committed to Git.
+The 50-row, two-update run is an integration smoke test only. It does not establish that training improved GSM8K performance. Longer runs save resumable checkpoints every 50 updates by default and keep the latest two. Save artifacts to Kaggle output or mounted Drive because checkpoints are not committed to Git.
 
 The evaluator accepts `--adapter-path` to attach the saved LoRA adapter to the base Qwen3-0.6B model. Use a three-example validation run to check loading before evaluating a larger validation subset. The summary records the base model ID and adapter path.
 
@@ -691,6 +691,7 @@ python -m src.training.train_grpo \
   --data data/train.jsonl \
   --limit 6875 \
   --max-steps 200 \
+  --save-steps 50 \
   --output-dir /kaggle/working/grpo-run-200
 
 # 6. Evaluate the trained adapter on validation data
