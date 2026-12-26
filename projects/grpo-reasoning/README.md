@@ -112,12 +112,24 @@ python -m src.prompts.preview
 
 ## Baseline evaluation
 
-`src/evaluation/evaluate_baseline.py` evaluates the original model by sampling eight answers per question. Pass@1 is correctness of the first sample; Pass@8 is whether any of the eight is correct. A small smoke run should write to a separate output folder:
+`src/evaluation/evaluate_baseline.py` evaluates the original model by sampling eight answers per question. Pass@1 is correctness of the first sample; Pass@8 is whether any of the eight is correct. Add `--adapter-path` to load a PEFT/LoRA adapter on top of the base model. A small smoke run should write to a separate output folder:
 
 ```bash
 python -m src.evaluation.evaluate_baseline \
   --data data/validation.jsonl --limit 3 --output-dir results/smoke
 ```
+
+After a GRPO smoke run, confirm that the adapter loads and generates on three validation examples:
+
+```bash
+python -m src.evaluation.evaluate_baseline \
+  --model Qwen/Qwen3-0.6B \
+  --adapter-path /kaggle/working/grpo-smoke \
+  --data data/validation.jsonl --limit 3 --max-new-tokens 256 \
+  --output-dir /kaggle/working/grpo-smoke-validation
+```
+
+The summary records both the base model identifier and adapter path. This three-example run only checks adapter loading and inference; it is not a trained-model benchmark.
 
 The full baseline command (run in Colab/Kaggle with a GPU) uses the primary non-thinking mode by default:
 

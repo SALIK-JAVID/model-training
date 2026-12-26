@@ -89,6 +89,10 @@ def confidence_interval(rate: float, n: int) -> list[float]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", default="Qwen/Qwen3-0.6B")
+    parser.add_argument(
+        "--adapter-path", type=Path, default=None,
+        help="Optional PEFT/LoRA adapter directory to load on top of --model",
+    )
     parser.add_argument("--data", type=Path, default=Path("data/test.jsonl"))
     parser.add_argument("--output-dir", type=Path, default=Path("results/baseline"))
     parser.add_argument("--limit", type=int, default=None, help="Use a small subset for a smoke run")
@@ -114,6 +118,8 @@ def main() -> None:
         parser.error("--limit must be positive")
     if args.skip_first < 0:
         parser.error("--skip-first cannot be negative")
+    if args.adapter_path is not None and not args.adapter_path.is_dir():
+        parser.error(f"--adapter-path must be an existing directory: {args.adapter_path}")
 
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -125,8 +131,14 @@ def main() -> None:
     rows = load_jsonl(args.data, args.limit, args.skip_first)
     tokenizer = AutoTokenizer.from_pretrained(args.model)
     model = AutoModelForCausalLM.from_pretrained(
-        args.model, torch_dtype="auto", device_map="auto"
+        args.model, dtype="auto", device_map="auto"
     )
+    if args.adapter_path is not None:
+        from peft import PeftModel
+
+        model = PeftModel.from_pretrained(
+            model, str(args.adapter_path), is_trainable=False
+        )
     model.eval()
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
@@ -190,6 +202,7 @@ def main() -> None:
     summary = {
         "status": "complete",
         "model_id": args.model,
+        "adapter_path": str(args.adapter_path) if args.adapter_path else None,
         "model_revision": None,
         "split": f"gsm8k_{args.data.stem}",
         "records_skipped_from_start": args.skip_first,

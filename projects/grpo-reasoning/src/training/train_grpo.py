@@ -122,7 +122,7 @@ def main() -> None:
         gradient_checkpointing=True,
         fp16=use_cuda,
         bf16=False,
-        model_init_kwargs={"torch_dtype": torch.float16 if use_cuda else torch.float32},
+        model_init_kwargs={"dtype": torch.float16 if use_cuda else torch.float32},
         logging_steps=1,
         save_strategy="steps",
         save_steps=args.max_steps,

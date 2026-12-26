@@ -512,9 +512,11 @@ Before a full run:
 2. The script uses `num_generations=8`, the non-thinking prompt, a 256-token completion limit and LoRA.
 3. Verify that completions are generated and scored, rewards are finite, and training updates occur.
 4. Confirm that an adapter/checkpoint and `training_summary.json` are saved under the output directory.
-5. Reload the saved adapter and check that the model can generate before starting a longer run.
+5. Run the evaluator with `--adapter-path` on three validation examples to confirm the saved adapter reloads and generates.
 
 The 50-row, two-update run is an integration smoke test only. It does not establish that training improved GSM8K performance. Save artifacts to Kaggle output or mounted Drive because checkpoints are not committed to Git.
+
+The evaluator accepts `--adapter-path` to attach the saved LoRA adapter to the base Qwen3-0.6B model. Use a three-example validation run to check loading before evaluating a larger validation subset. The summary records the base model ID and adapter path.
 
 **Exit criterion:** A short run completes, performs an update and produces a reloadable checkpoint.
 
